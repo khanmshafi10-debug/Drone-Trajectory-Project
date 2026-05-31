@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Drone Mission Planner — 3D Trajectory Visualization & Vector Calculus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<link rel="stylesheet" href="css/index.css"/>
+</head>
+<body>
+
+<!-- ═══ INTRO VIDEO OVERLAY ═══ -->
+<div id="intro-overlay">
+  <!-- Videos load one-at-a-time (staggered) so the playing clip gets full bandwidth.
+       Only the first preloads eagerly; the rest are fetched just-in-time by JS. -->
+  <video id="iv0" class="intro-video is-active" muted playsinline preload="auto"     src="animated%20videos/1%20video.mp4"></video>
+  <video id="iv1" class="intro-video"           muted playsinline preload="none" data-src="animated%20videos/2%20video.mp4"></video>
+  <video id="iv2" class="intro-video"           muted playsinline preload="none" data-src="animated%20videos/3%20video.mp4"></video>
+  <video id="iv3" class="intro-video"           muted playsinline preload="none" data-src="animated%20videos/4%20video.mp4"></video>
+  <video id="iv4" class="intro-video"           muted playsinline preload="none" data-src="animated%20videos/5%20video.mp4"></video>
+  <div id="intro-vignette"></div>
+  <!-- Title only — no info panel -->
+  <div id="intro-title">
+    <div class="intro-kicker"><span id="intro-step">01 / 05</span>&nbsp;·&nbsp;<span id="intro-label">Space Curves</span></div>
+    <h2 id="intro-heading">Drone Motion Starts With r(t)</h2>
+  </div>
+  <div id="intro-progress-wrap">
+    <div id="intro-progress-track">
+      <div id="intro-progress-fill"></div>
+    </div>
+    <div id="intro-dots" aria-hidden="true"></div>
+  </div>
+  <button id="intro-skip" onclick="skipIntroVideo()">Enter Site</button>
+</div>
+
+<!-- Cinematic depth layers -->
+<div class="aurora aurora-1"></div>
+<div class="aurora aurora-2"></div>
+<div class="aurora aurora-3"></div>
+<div class="aurora aurora-4"></div>
+<canvas id="stars"></canvas>
+<div class="vignette"></div>
+<div class="grain"></div>
+<div class="cursor-spot" id="cursorSpot"></div>
+
+<!-- ═══════════════════════════
+     NAVIGATION
+═══════════════════════════ -->
+<nav class="nav-wrap" id="nav">
+  <a href="#" class="logo">
+    <div class="logo-mark"></div>
+    <span class="logo-text">Drone Mission Planner</span>
+  </a>
+
+  <div class="nav-links">
+    <a href="#features" class="nav-link">Overview</a>
+    <a href="#features" class="nav-link">Mathematics</a>
+    <a href="#features" class="nav-link">Documentation</a>
+    <a href="#features" class="nav-link">Credits</a>
+  </div>
+
+  <div class="nav-actions">
+    <button class="btn btn-outline" onclick="enterSimulator()">View Demo</button>
+    <button class="btn btn-primary" onclick="enterSimulator()">Launch Simulator →</button>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════
+     HERO
+═══════════════════════════ -->
+<section class="hero">
+  <!-- ═══ HERO 3D STAGE — drone photo as background, with cinematic overlays ═══ -->
+  <div class="hero-stage" aria-hidden="true">
+    <div class="stage-bg"></div>
+    <div class="stage-wash"></div>
+    <div class="stage-overlay"></div>
+    <div class="stage-beam b1"></div>
+    <div class="stage-beam b2"></div>
+    <div class="stage-beam b3"></div>
+    <div class="stage-orb o1"></div>
+    <div class="stage-orb o2"></div>
+    <div class="stage-orb o3"></div>
+    <div class="stage-orb o4"></div>
+    <div class="stage-orb o5"></div>
+    <div class="stage-orb o6"></div>
+    <div class="stage-orb o7"></div>
+    <div class="stage-orb o8"></div>
+    <div class="stage-scan"></div>
+    <div class="stage-vignette"></div>
+  </div>
+
+  <div class="hero-left">
+    <div class="eyebrow">Multivariable Calculus · Spring 2026</div>
+
+    <h1 class="hero-title">
+      <span class="word">Visualize</span>
+      <span class="word">Drone</span><br>
+      <span class="word grad">Trajectories</span>
+      <span class="word">in</span><br>
+      <span class="word grad">Real-Time&nbsp;3D</span>
+    </h1>
+
+    <p class="hero-sub">
+      An interactive vector-calculus engine that brings parametric flight paths
+      to life. Explore the <strong>Frenet–Serret frame</strong>, instantaneous
+      curvature κ(t), and arc length s(t) — all rendered in your browser with
+      pure WebGL.
+    </p>
+
+    <div class="hero-ctas">
+      <button class="btn btn-primary btn-cta" onclick="enterSimulator()">Launch Simulator →</button>
+      <button class="btn btn-outline btn-cta" onclick="document.getElementById('features').scrollIntoView({behavior:'smooth'})">Learn More</button>
+    </div>
+
+    <div class="hero-stats">
+      <div>
+        <div class="stat-num">5</div>
+        <div class="stat-lbl">Trajectory Types</div>
+      </div>
+      <div>
+        <div class="stat-num">60<span style="font-size:18px">FPS</span></div>
+        <div class="stat-lbl">Real-Time Rendering</div>
+      </div>
+      <div>
+        <div class="stat-num">100%</div>
+        <div class="stat-lbl">Browser Native</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-right">
+    <div class="viewer-stage" id="viewer-card">
+      <canvas id="viewer-canvas"></canvas>
+
+      <div class="viewer-controls">
+        <div class="viewer-tag">Live 3D Preview</div>
+        <div class="viewer-hint">Drag · Scroll · Pinch</div>
+      </div>
+
+      <div class="url-strip">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-linecap="round"/><path d="M3 12h18M12 3a14 14 0 010 18 14 14 0 010-18z" stroke-linecap="round"/></svg>
+        <input id="modelUrl" type="text" placeholder="Paste a .glb URL..." value="drone%203%20d%20model.glb"/>
+        <button id="loadBtn">Load</button>
+      </div>
+
+      <div class="spinner-wrap" id="spinner">
+        <div class="spinner"></div>
+        <div class="spinner-text">Loading Model<span class="spinner-pct" id="loadPct"> 0%</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════
+     FEATURES
+═══════════════════════════ -->
+<section class="features-head reveal" id="features">
+  <h2>Powered by <span class="grad">Vector Calculus</span></h2>
+  <p>A complete differential-geometric toolkit for analyzing 3D parametric trajectories — built for academic exploration and engineering insight.</p>
+</section>
+
+<section class="features">
+  <div class="feat-card reveal">
+    <div class="feat-icon">
+      <svg viewBox="0 0 24 24"><path d="M3 21l6-6 4 4 8-8"/><polyline points="14 11 21 11 21 18"/></svg>
+    </div>
+    <div class="feat-title">Frenet–Serret Frame</div>
+    <div class="feat-desc">
+      Real-time unit tangent <strong>T(t)</strong>, principal normal <strong>N(t)</strong>,
+      and velocity <strong>r′(t)</strong> vectors. The complete moving frame visualised
+      along every parametric curve.
+    </div>
+  </div>
+
+  <div class="feat-card reveal">
+    <div class="feat-icon">
+      <svg viewBox="0 0 24 24"><path d="M12 2C7 2 3 6 3 12s4 10 9 10c2 0 4-1 6-2"/><path d="M21 12c0-5-4-9-9-9"/><circle cx="18" cy="6" r="2"/></svg>
+    </div>
+    <div class="feat-title">Multi-Curve Library</div>
+    <div class="feat-desc">
+      Five distinct parametric curves: <strong>Circular Helix, Planar Circle,
+      Sinusoidal Helix, Conical Spiral,</strong> and <strong>Lissajous Figure-8</strong> —
+      each with adjustable radius, altitude, and winding parameters.
+    </div>
+  </div>
+
+  <div class="feat-card reveal">
+    <div class="feat-icon">
+      <svg viewBox="0 0 24 24"><path d="M2 12h4M18 12h4M12 2v4M12 18v4"/><circle cx="12" cy="12" r="6"/><path d="M8 12a4 4 0 008 0"/></svg>
+    </div>
+    <div class="feat-title">Curvature &amp; Arc Length</div>
+    <div class="feat-desc">
+      Live computation of curvature <strong>κ(t) = |r′×r″|/|r′|³</strong> and
+      arc length <strong>s(t) = ∫|r′(u)| du</strong>. Watch the mathematics
+      unfold as the drone traverses each path.
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div>
+    <strong>Muhammed Shafi</strong> &nbsp;·&nbsp; Multivariable Calculus &nbsp;·&nbsp; Spring 2026 &nbsp;·&nbsp; Dept. of Computer Science &amp; </div>
+  <div class="social">
+    <a href="#" onclick="enterSimulator();return false;">Launch Simulator</a>
+    <a href="#features">Mathematics</a>
+    <a href="#">Source</a>
+  </div>
+</footer>
+
+<script src="js/index.js"></script>
+</body>
+</html>

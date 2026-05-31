@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Drone Mission Planner — NASA GCS</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;900&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Water.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Sky.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+<link rel="stylesheet" href="css/home.css"/>
+</head>
+<body>
+
+<!-- ═══ INTRO VIDEO OVERLAY ═══ -->
+<div id="intro-overlay">
+  <!-- No autoplay/preload: when arriving from the homepage (?skipIntro=1) this clip
+       must NOT download in the background and steal bandwidth from the 3D assets.
+       JS calls play()/load() only when the intro is actually shown. -->
+  <video id="intro-video" muted playsinline preload="none" src="animated%20videos/1%20video.mp4"></video>
+  <div id="intro-holo" aria-hidden="true">
+    <div class="holo-ring"></div>
+    <div class="holo-path"></div>
+    <div class="holo-drone"></div>
+  </div>
+  <div id="intro-vignette"></div>
+  <div id="intro-title">
+    <div class="intro-kicker"><span id="intro-step">01 / 05</span><span id="intro-label">Space Curves</span></div>
+    <h2 id="intro-heading">Drone Motion Starts With r(t)</h2>
+    <p id="intro-copy">A vector function describes the drone position in three-dimensional space while the simulator turns that curve into a visible flight path.</p>
+    <div id="intro-equation">r(t) = &lt;x(t), y(t), z(t)&gt;</div>
+    <p>Real-Time Trajectory Analysis &nbsp;·&nbsp; Vector Calculus Engine</p>
+  </div>
+  <div id="intro-progress-wrap">
+    <div id="intro-progress-track">
+      <div id="intro-progress-fill"></div>
+    </div>
+    <div id="intro-dots" aria-hidden="true"></div>
+  </div>
+  <button id="skip-btn" onclick="skipIntro()">Enter Site</button>
+</div>
+<!-- ═══════════════════════════ -->
+
+<!-- Floating restore button (only visible when UI hidden) -->
+<button id="ui-restore" onclick="toggleUI()">👁  Show Dashboard</button>
+
+<div id="scan"></div>
+<div class="cdeco tl"></div><div class="cdeco tr"></div>
+<div class="cdeco bl"></div><div class="cdeco br"></div>
+
+<canvas id="starfield"></canvas>
+<div id="three-wrap"></div>
+
+<div id="ui">
+  <!-- HEADER -->
+  <div id="hdr">
+    <div class="hdr-left">
+      <div class="pulse-dot"></div>
+      <span class="mission-id">MISSION GCS-4412</span>
+    </div>
+    <h1>DRONE MISSION PLANNER</h1>
+    <div class="hdr-right">
+      REAL-TIME TRAJECTORY ANALYSIS<br>VECTOR CALCULUS ENGINE
+    </div>
+  </div>
+
+  <!-- LEFT SIDEBAR -->
+  <div id="sb-left">
+    <!-- Simulation Variables -->
+    <div class="glass pc">
+      <div class="ptitle">Simulation Variables</div>
+      <div class="dr">
+        <span class="dl">Simulation Phase</span>
+        <span class="phase-badge" id="phase-badge">ACTIVE</span>
+      </div>
+      <div class="dr">
+        <span class="dl">Elapsed Time</span>
+        <span class="dv ac" id="mtime">0:00:00</span>
+      </div>
+      <div class="dr">
+        <span class="dl">Total Distance</span>
+        <span class="dv"><span id="mdist">0.00</span><span class="u">km</span></span>
+      </div>
+      <div class="dr">
+        <span class="dl">Waypoint</span>
+        <span class="dv ac" id="mwp">0 / 12</span>
+      </div>
+      <div class="div"></div>
+      <div class="dr">
+        <span class="dl" data-tip="Curvature κ(t): measures the rate of change of direction at t. Formula: κ = |r′×r″| / |r′|³. A larger κ indicates a sharper bend in the path.">Curvature κ(t)</span>
+        <span class="dv ac" id="curvature">0.0000</span>
+      </div>
+      <div class="dr">
+        <span class="dl" data-tip="Arc Length s(t): total path length from t=0 to current t, computed as the integral ∫|r′(u)| du. Represents true geometric distance travelled.">Arc Length s(t)</span>
+        <span class="dv"><span id="arclen">0.0</span><span class="u">m</span></span>
+      </div>
+      <div class="div"></div>
+      <div class="dr">
+        <span class="dl">x(t)</span>
+        <span class="dv ac" id="pos-x">0.000</span>
+      </div>
+      <div class="dr">
+        <span class="dl">y(t)</span>
+        <span class="dv ac" id="pos-y">0.000</span>
+      </div>
+      <div class="dr">
+        <span class="dl">z(t)</span>
+        <span class="dv ac" id="pos-z">0.000</span>
+      </div>
+      <div class="dr">
+        <span class="dl" data-tip="Instantaneous speed |v(t)|: magnitude of the velocity vector r′(t). Equals ds/dt — the rate at which arc length increases with t.">Speed |v(t)|</span>
+        <span class="dv"><span id="vel-mag">0.000</span><span class="u">u/s</span></span>
+      </div>
+    </div>
+
+    <!-- Frenet–Serret Frame -->
+    <div class="glass pc">
+      <div class="ptitle">Frenet–Serret Frame</div>
+      <div class="vr">
+        <div class="vl vt-t" style="color:var(--accent)" data-tip="Unit Tangent T(t) = r′(t)/|r′(t)|. Points in the instantaneous direction of motion along the curve.">T(t) — Unit Tangent</div>
+        <div class="vval" id="vec-t">⟨0.000, 0.000, 0.000⟩</div>
+      </div>
+      <div class="vr">
+        <div class="vl vt-n" style="color:var(--warn)" data-tip="Principal Normal N(t) = T′(t)/|T′(t)|. Perpendicular to T(t), pointing toward the center of curvature.">N(t) — Principal Normal</div>
+        <div class="vval" id="vec-n">⟨0.000, 0.000, 0.000⟩</div>
+      </div>
+      <div class="vr" style="margin-bottom:0">
+        <div class="vl vt-v" style="color:var(--ok)" data-tip="Velocity vector r′(t) = dr/dt. First derivative of the position curve. Its magnitude equals the instantaneous speed.">r′(t) — Velocity Vector</div>
+        <div class="vval" id="vec-v">⟨0.000, 0.000, 0.000⟩</div>
+      </div>
+    </div>
+
+    <!-- Compass -->
+    <div class="glass pc">
+      <div class="ptitle">Navigation Heading</div>
+      <div class="compass-wrap">
+        <svg id="compass-svg" viewBox="0 0 100 100" width="96" height="96">
+          <circle cx="50" cy="50" r="45" stroke="rgba(0,212,255,0.15)" fill="none" stroke-width="1"/>
+          <circle cx="50" cy="50" r="38" stroke="rgba(0,212,255,0.08)" fill="none" stroke-width="0.5"/>
+          <!-- Tick marks -->
+          <g stroke="rgba(0,212,255,0.4)" stroke-width="1">
+            <line x1="50" y1="6" x2="50" y2="13"/>
+            <line x1="50" y1="87" x2="50" y2="94"/>
+            <line x1="6" y1="50" x2="13" y2="50"/>
+            <line x1="87" y1="50" x2="94" y2="50"/>
+          </g>
+          <g stroke="rgba(0,212,255,0.2)" stroke-width="0.8">
+            <line x1="82.3" y1="17.7" x2="77.3" y2="22.7"/>
+            <line x1="17.7" y1="17.7" x2="22.7" y2="22.7"/>
+            <line x1="82.3" y1="82.3" x2="77.3" y2="77.3"/>
+            <line x1="17.7" y1="82.3" x2="22.7" y2="77.3"/>
+          </g>
+          <text x="50" y="5.5" fill="#00d4ff" text-anchor="middle" font-size="6.5" font-family="Orbitron" font-weight="700">N</text>
+          <text x="50" y="99" fill="rgba(0,212,255,0.45)" text-anchor="middle" font-size="6.5" font-family="Orbitron">S</text>
+          <text x="98" y="52.5" fill="rgba(0,212,255,0.45)" text-anchor="middle" font-size="6.5" font-family="Orbitron">E</text>
+          <text x="2" y="52.5" fill="rgba(0,212,255,0.45)" text-anchor="middle" font-size="6.5" font-family="Orbitron">W</text>
+          <g id="compass-needle" transform="rotate(0,50,50)">
+            <polygon points="50,13 47.5,50 52.5,50" fill="#ff6b35" opacity="0.95"/>
+            <polygon points="50,87 47.5,50 52.5,50" fill="rgba(0,212,255,0.4)"/>
+            <circle cx="50" cy="50" r="4" fill="rgba(8,12,24,0.95)" stroke="rgba(0,212,255,0.5)" stroke-width="1.2"/>
+            <circle cx="50" cy="50" r="1.5" fill="var(--accent)"/>
+          </g>
+          <text id="compass-hdg" x="50" y="68" fill="var(--accent)" text-anchor="middle" font-size="8" font-family="Orbitron">000°</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT SIDEBAR -->
+  <div id="sb-right">
+    <!-- Kinematic Telemetry -->
+    <div class="glass pc">
+      <div class="ptitle">Kinematic Telemetry</div>
+      <div class="batt-wrap">
+        <svg id="batt-svg" viewBox="0 0 130 72" width="130" height="72">
+          <defs>
+            <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" style="stop-color:#ff4444"/>
+              <stop offset="35%" style="stop-color:#ff6b35"/>
+              <stop offset="70%" style="stop-color:#ffcc00"/>
+              <stop offset="100%" style="stop-color:#00ff88"/>
+            </linearGradient>
+          </defs>
+          <path d="M 14 65 A 51 51 0 0 1 116 65" stroke="rgba(255,255,255,0.07)" fill="none" stroke-width="9" stroke-linecap="round"/>
+          <path id="batt-arc" d="M 14 65 A 51 51 0 0 1 116 65" stroke="url(#bg)" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="160" stroke-dashoffset="0"/>
+          <text id="batt-pct" x="65" y="59" fill="#00ff88" text-anchor="middle" font-size="17" font-family="Orbitron" font-weight="700">100%</text>
+          <text x="65" y="70" fill="rgba(0,212,255,0.35)" text-anchor="middle" font-size="6" font-family="Orbitron" letter-spacing="2">BATTERY</text>
+        </svg>
+      </div>
+      <div class="tgrid">
+        <div class="tcell">
+          <div class="tl">Altitude</div>
+          <div class="tv" id="t-alt">0.0<span class="tu">m</span></div>
+        </div>
+        <div class="tcell">
+          <div class="tl">Speed</div>
+          <div class="tv" id="t-spd">0.0<span class="tu">m/s</span></div>
+        </div>
+        <div class="tcell">
+          <div class="tl">Heading</div>
+          <div class="tv" id="t-hdg">000°</div>
+        </div>
+        <div class="tcell">
+          <div class="tl">GPS</div>
+          <div class="tv" id="t-gps" style="color:var(--ok);font-size:10px">LOCK</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Simulation Status -->
+    <div class="glass pc">
+      <div class="ptitle">Simulation Status</div>
+      <div class="badge-row"><span class="badge-lbl">Motors</span><span class="badge b-ok">NOMINAL</span></div>
+      <div class="badge-row"><span class="badge-lbl">IMU / AHRS</span><span class="badge b-ok">LOCKED</span></div>
+      <div class="badge-row"><span class="badge-lbl">Gimbal</span><span class="badge b-rdy">READY</span></div>
+      <div class="badge-row"><span class="badge-lbl">Comms Link</span><span class="badge b-ok" id="comms-badge">ACTIVE</span></div>
+      <div class="div"></div>
+      <div class="mr">
+        <div class="mhd"><span class="ml">CPU Load</span><span class="mv" id="cpu-pct">35%</span></div>
+        <div class="mtrack"><div class="mfill" id="cpu-bar" style="width:35%;background:linear-gradient(90deg,var(--accent),#006688)"></div></div>
+      </div>
+      <div class="mr">
+        <div class="mhd"><span class="ml">Signal</span><span class="mv" id="sig-pct">87%</span></div>
+        <div class="mtrack"><div class="mfill" id="sig-bar" style="width:87%;background:linear-gradient(90deg,var(--ok),#007744)"></div></div>
+      </div>
+    </div>
+
+    <!-- Elevation Profile -->
+    <div class="glass pc">
+      <div class="ptitle">Elevation Profile</div>
+      <div class="chart-wrap"><canvas id="alt-chart"></canvas></div>
+    </div>
+
+    <!-- Trajectory Parameters -->
+    <div class="glass pc">
+      <div class="tj-title">
+        <div class="ptitle">Trajectory Parameters</div>
+        <button class="close-btn" id="tj-tog" onclick="toggleTraj()">−</button>
+      </div>
+      <div id="tj-body">
+        <div class="sr">
+          <div class="shd">
+            <span class="slbl" data-tip="Select the parametric curve type. Each trajectory is defined by a vector-valued function r(t) with distinct curvature and torsion properties.">Curve Type r(t)</span>
+            <div class="cf-trigger-group">
+              <button type="button" class="cf-trigger" onclick="openCustomTrajModal()" data-tip="Define your own r(t) using a safe expression syntax (sin, cos, exp, log, sqrt, …).">+ Custom</button>
+              <button type="button" class="cf-trigger" onclick="openManageModal()" data-tip="View, edit, or delete your saved custom trajectories.">⚙ Manage</button>
+            </div>
+          </div>
+          <select class="ns" id="pathType">
+            <!-- options injected by TrajectoryAPI on load -->
+          </select>
+        </div>
+        <div class="sr">
+          <div class="shd"><span class="slbl" data-tip="Radius R: scales the XZ-plane extent of r(t). Affects curvature κ inversely for circular paths.">Radius R</span><span class="sval"><span id="rval">1.00</span>x</span></div>
+          <input type="range" id="rCtrl" min="0.35" max="2.2" step="0.05" value="1.00"/>
+        </div>
+        <div class="sr">
+          <div class="shd"><span class="slbl" data-tip="Altitude H: controls the vertical extent of the path. For helices, this sets the pitch — vertical rise per revolution.">Altitude H</span><span class="sval"><span id="aval">2.00</span>x</span></div>
+          <input type="range" id="aCtrl" min="0.4" max="3.8" step="0.1" value="2.00"/>
+        </div>
+        <div class="sr">
+          <div class="shd"><span class="slbl" data-tip="Turns n: number of complete revolutions. Sets T_max = 2πn. More turns → longer arc length and more winding.">Turns n</span><span class="sval" id="tval">2</span></div>
+          <input type="range" id="tCtrl" min="1" max="6" step="1" value="2"/>
+        </div>
+        <div class="sr" style="margin-bottom:0">
+          <div class="shd"><span class="slbl" data-tip="Animation speed multiplier. Does not affect the geometry of r(t) — only the rate at which parameter t advances.">Speed ×</span><span class="sval"><span id="sval">1.00</span>x</span></div>
+          <input type="range" id="sCtrl" min="0.2" max="3.0" step="0.05" value="1.00"/>
+        </div>
+        <div class="mini-actions">
+          <button class="mini-btn" onclick="preset('survey')">Survey</button>
+          <button class="mini-btn" onclick="preset('orbit')">Orbit</button>
+          <button class="mini-btn" onclick="preset('agile')">Agile</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div id="bot">
+    <button class="btn active" id="btn-play" onclick="togglePlay()">⏸ PAUSE</button>
+    <button class="btn" onclick="resetAnim()">↺ RESET</button>
+    <span class="bot-sep"></span>
+    <button class="btn" id="btn-axes" onclick="toggleAxes()">AXES</button>
+    <button class="btn active" id="btn-trail" onclick="toggleTrail()">TRAIL</button>
+    <button class="btn active" id="btn-track" onclick="toggleTrack()">🎯 TRACK</button>
+    <button class="btn active" id="btn-eq" onclick="toggleEqPanel()">∑ EQUATIONS</button>
+    <span class="bot-sep"></span>
+    <button class="btn" id="btn-play-game" onclick="openMissionSelect()" data-tip="Pick from 10 flight missions and pilot the drone through every checkpoint in TPP/FPP view.">🚀 PLAY GAME</button>
+    <button class="btn" id="btn-game" onclick="toggleGameMode()" data-tip="Free-flight mode — click the minimap to mark a spawn, then fly with WASD + Space/Shift + Q/E.">🎮 GAME MODE</button>
+    <span class="bot-sep"></span>
+    <button class="btn" onclick="toggleUI()">👁 HIDE UI</button>
+    <button class="btn" id="btn-exit" onclick="exitToHome()" data-tip="Leave the simulator and return to the home page.">⏏ EXIT</button>
+    <div class="prog-wrap">
+      <div class="prog-hd">
+        <span class="prog-lbl">Simulation Progress</span>
+        <span class="prog-pct" id="prog-pct">0%</span>
+      </div>
+      <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+    </div>
+    <div id="credits">
+      <span class="cr-hi">Muhammed Shafi &nbsp;·&nbsp;  Muhammed Usman &nbsp;·&nbsp; Muhammed Hassaan</span><br>
+      Multivariable Calculus &nbsp;·&nbsp; Spring 2026 &nbsp;·&nbsp; Dept. of Computer Science &amp; Engineering
+    </div>
+  </div>
+</div>
+
+<!-- ═══ INTRO INFO BANNER ═══ -->
+<div id="info-banner" class="glass">
+  <p>
+    <strong>Vector Calculus Trajectory Simulator</strong> — This application visualises
+    3D parametric curves <strong>r(t)</strong> and their differential-geometric properties.
+    Key concepts include the <strong>Frenet–Serret frame</strong> (tangent <em>T</em>, normal <em>N</em>),
+    <strong>curvature κ(t) = |r′×r″|/|r′|³</strong> measuring the rate of turning, and
+    <strong>arc length s(t) = ∫|r′(u)| du</strong>. Hover over labelled terms for definitions.
+    Select a trajectory type and adjust parameters to explore how calculus governs motion in space.
+  </p>
+  <button class="banner-close" onclick="document.getElementById('info-banner').classList.add('hidden')">×</button>
+</div>
+
+<!-- ═══ EQUATION PANEL ═══ -->
+<div id="eq-panel" class="glass pc">
+  <div class="eq-head">
+    <div class="ptitle">Active Mathematical Equations</div>
+    <button class="eq-toggle" onclick="toggleEqPanel()">HIDE</button>
+  </div>
+  <div class="eq-grid">
+    <div class="eq-block">
+      <div class="eq-lbl">Parametric Curve r(t)</div>
+      <div class="eq-formula" id="eq-curve">—</div>
+    </div>
+    <div class="eq-block">
+      <div class="eq-lbl">Curvature Formula</div>
+      <div class="eq-formula">κ(t) = |<span class="eo">r′ × r″</span>|<br>      ─────────────<br>         |<span class="eo">r′(t)</span>|³</div>
+      <div class="eq-live">κ(t) = <span id="eq-kap-val" class="ev">0.0000</span></div>
+    </div>
+    <div class="eq-block">
+      <div class="eq-lbl">Arc Length</div>
+      <div class="eq-formula">s(t) = ∫₀ᵗ |<span class="ev">r′(u)</span>| du</div>
+      <div class="eq-live">s(t) = <span id="eq-arc-val" class="ev">0.0</span> m</div>
+    </div>
+    <div class="eq-block">
+      <div class="eq-lbl">Position &amp; Speed</div>
+      <div class="eq-live">x(t) = <span id="eq-px" class="ev">0.000</span></div>
+      <div class="eq-live">y(t) = <span id="eq-py" class="ev">0.000</span></div>
+      <div class="eq-live">z(t) = <span id="eq-pz" class="ev">0.000</span></div>
+      <div class="eq-live">|v(t)| = <span id="eq-vel" class="ev">0.000</span> u/s</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CUSTOM TRAJECTORY FORMULA MODAL ═══ -->
+<div id="custom-traj-modal" class="cf-overlay" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+  <div class="cf-card glass">
+    <div class="cf-head">
+      <div>
+        <div id="cf-title" class="cf-title">Define Custom Trajectory r(t)</div>
+        <div class="cf-sub">Safe expression syntax · variables: <code>t</code> · functions: <code>sin cos tan asin acos atan exp log sqrt abs pow min max</code> · constants: <code>pi e</code></div>
+      </div>
+      <button class="cf-close" onclick="closeCustomTrajModal()" aria-label="Close">×</button>
+    </div>
+
+    <div class="cf-grid">
+      <label class="cf-field cf-field-wide">
+        <span class="cf-lbl">Name</span>
+        <input id="cf-name" type="text" placeholder="e.g. Spiral Tornado" maxlength="48"/>
+      </label>
+
+      <label class="cf-field">
+        <span class="cf-lbl">x(t)</span>
+        <input id="cf-x" type="text" placeholder="cos(t) * (1 + 0.5*cos(3*t))" spellcheck="false"/>
+      </label>
+      <label class="cf-field">
+        <span class="cf-lbl">y(t)</span>
+        <input id="cf-y" type="text" placeholder="t / (2*pi) * 2.0" spellcheck="false"/>
+      </label>
+      <label class="cf-field">
+        <span class="cf-lbl">z(t)</span>
+        <input id="cf-z" type="text" placeholder="sin(t) * (1 + 0.5*cos(3*t))" spellcheck="false"/>
+      </label>
+    </div>
+
+    <div class="cf-presets">
+      <span class="cf-presets-lbl">Examples:</span>
+      <button type="button" class="cf-preset" onclick="loadCfPreset('trefoil')">Trefoil</button>
+      <button type="button" class="cf-preset" onclick="loadCfPreset('helixwave')">Wavy Helix</button>
+      <button type="button" class="cf-preset" onclick="loadCfPreset('butterfly')">Butterfly</button>
+      <button type="button" class="cf-preset" onclick="loadCfPreset('clear')">Clear</button>
+    </div>
+
+    <div id="cf-err" class="cf-err" role="alert"></div>
+
+    <div class="cf-actions">
+      <button class="btn" onclick="closeCustomTrajModal()">Cancel</button>
+      <button class="btn active cf-submit-btn" onclick="submitCustomTraj()">Add &amp; Use →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ GAME MODE HUD ═══ -->
+<div id="game-hud" aria-hidden="true">
+
+  <!-- Mission info bar: centered top -->
+  <div id="gh-mission-bar">
+    <span class="gh-ms-lbl">MISSION</span>
+    <span class="gh-ms-val" id="gh-mission-name">FOREST TRAIL</span>
+    <span class="gh-ms-sep">|</span>
+    <span class="gh-ms-lbl">TIME</span>
+    <span class="gh-ms-val" id="gh-time">0:00</span>
+    <span class="gh-ms-sep">|</span>
+    <span class="gh-ms-lbl">CP</span>
+    <span class="gh-ms-val" id="gh-cp">0/0</span>
+  </div>
+
+  <!-- Top-left telemetry + camera selector -->
+  <div class="gh-corner gh-tl glass">
+    <div class="gh-row"><span class="gh-l">ALT</span><span class="gh-v" id="gh-alt">0.00</span><span class="gh-u">m</span></div>
+    <div class="gh-row"><span class="gh-l">SPD</span><span class="gh-v" id="gh-spd">0.0</span><span class="gh-u">u/s</span></div>
+    <!-- Camera mode selector -->
+    <div class="gh-cam-row">
+      <button class="gh-cam-btn active" data-cam="orbit" onclick="setCameraMode('orbit')">FREE</button>
+      <button class="gh-cam-btn" data-cam="tpp" onclick="setCameraMode('tpp')">TPP</button>
+      <button class="gh-cam-btn" data-cam="fpp" onclick="setCameraMode('fpp')">FPP</button>
+    </div>
+  </div>
+
+  <!-- Top-right coordinates -->
+  <div class="gh-corner gh-tr glass">
+    <div class="gh-row"><span class="gh-l">X</span><span class="gh-v" id="gh-x">0.00</span></div>
+    <div class="gh-row"><span class="gh-l">Z</span><span class="gh-v" id="gh-z">0.00</span></div>
+    <div class="gh-row"><span class="gh-l">YAW</span><span class="gh-v" id="gh-yaw">0°</span></div>
+  </div>
+
+  <!-- Center crosshair -->
+  <div class="gh-crosshair">
+    <span class="gh-ch h"></span>
+    <span class="gh-ch v"></span>
+    <span class="gh-ch dot"></span>
+  </div>
+
+  <!-- Bottom-left controls hint -->
+  <div class="gh-controls glass">
+    <span><b>MOUSE</b> Look</span>
+    <span class="gh-sep">·</span>
+    <span><b>W A S D</b> Move</span>
+    <span class="gh-sep">·</span>
+    <span><b>SPACE</b> Up</span>
+    <span class="gh-sep">·</span>
+    <span><b>SHIFT</b> Down</span>
+    <span class="gh-sep">·</span>
+    <span><b>Q E</b> Turn</span>
+    <span class="gh-sep">·</span>
+    <span><b>ESC</b> Exit</span>
+  </div>
+
+  <!-- Bottom-right minimap -->
+  <div class="gh-mm glass">
+    <div class="gh-mm-title">
+      <span>Top-Down Map · Click to set spawn</span>
+      <span class="gh-mm-legend">
+        <i class="lg-drone"></i> Drone
+        <i class="lg-mark"></i> Spawn
+      </span>
+    </div>
+    <canvas id="gm-map" width="220" height="220"></canvas>
+    <div class="gh-mm-actions">
+      <button class="mini-btn" onclick="spawnAtMarker()">↺ Respawn</button>
+      <button class="mini-btn" onclick="toggleGameMode()">✕ Exit</button>
+    </div>
+    <button class="gh-start-btn" onclick="openMissionSelect()">▶ SELECT MISSION</button>
+  </div>
+</div>
+
+<!-- ═══ TOUCH CONTROLS — on-screen piloting for phones/tablets (no keyboard) ═══ -->
+<div id="touch-controls" aria-hidden="true">
+  <!-- Top-right game actions (Exit/Respawn are otherwise hidden on phones) -->
+  <div class="tc-actions">
+    <button class="tc-act" onclick="spawnAtMarker()">↺ Respawn</button>
+    <button class="tc-act tc-exit" onclick="toggleGameMode()">✕ Exit</button>
+  </div>
+
+  <!-- Look hint (drag anywhere to aim) -->
+  <div class="tc-look-hint">Drag screen to look around</div>
+
+  <!-- Movement arrows — bottom-left diamond -->
+  <div class="tc-move">
+    <span class="tc-pad-lbl">MOVE</span>
+    <button class="tc-btn tc-up"    data-key="w" aria-label="Forward">▲</button>
+    <button class="tc-btn tc-left"  data-key="a" aria-label="Strafe left">◀</button>
+    <button class="tc-btn tc-right" data-key="d" aria-label="Strafe right">▶</button>
+    <button class="tc-btn tc-down"  data-key="s" aria-label="Back">▼</button>
+  </div>
+
+  <!-- Right cluster: turn (yaw) + altitude up/down -->
+  <div class="tc-rpad">
+    <div class="tc-group">
+      <span class="tc-pad-lbl">TURN</span>
+      <div class="tc-row">
+        <button class="tc-btn tc-sm" data-key="q" aria-label="Turn left">↺</button>
+        <button class="tc-btn tc-sm" data-key="e" aria-label="Turn right">↻</button>
+      </div>
+    </div>
+    <div class="tc-group">
+      <span class="tc-pad-lbl">UP / DOWN</span>
+      <div class="tc-col">
+        <button class="tc-btn tc-alt-up"   data-key=" "     aria-label="Ascend">▲</button>
+        <button class="tc-btn tc-alt-down" data-key="shift" aria-label="Descend">▼</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MANAGE CUSTOM TRAJECTORIES MODAL ═══ -->
+<div id="manage-traj-modal" class="cf-overlay" role="dialog" aria-modal="true" aria-labelledby="mt-title">
+  <div class="cf-card glass">
+    <div class="cf-head">
+      <div>
+        <div id="mt-title" class="cf-title">Manage Custom Trajectories</div>
+        <div class="cf-sub">Edit or remove your saved curves. Built-in trajectories are protected and cannot be deleted.</div>
+      </div>
+      <button class="cf-close" onclick="closeManageModal()" aria-label="Close">×</button>
+    </div>
+
+    <div id="mt-list" class="mt-list"></div>
+
+    <div class="cf-actions">
+      <button class="btn" onclick="closeManageModal()">Close</button>
+      <button class="btn active" onclick="closeManageModal(); openCustomTrajModal();">+ New Custom</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ COUNTDOWN OVERLAY ═══ -->
+<div id="mission-countdown">
+  <span id="mc-number" data-kind="num">3</span>
+  <span id="mc-subtitle">FOREST TRAIL · GET READY</span>
+</div>
+
+<!-- ═══ MISSION COMPLETE OVERLAY ═══ -->
+<div id="mission-complete">
+  <div class="mc-card">
+    <div class="mc-title">MISSION COMPLETE</div>
+    <div class="mc-subtitle" id="mc-mission-name">Forest Trail</div>
+    <div class="mc-stats">
+      <div class="mc-stat">
+        <div class="mc-stat-lbl">Mission Time</div>
+        <div class="mc-stat-val" id="mc-time-val">0:00</div>
+      </div>
+      <div class="mc-stat">
+        <div class="mc-stat-lbl">Checkpoints</div>
+        <div class="mc-stat-val" id="mc-cp-val">0/0</div>
+      </div>
+      <div class="mc-stat">
+        <div class="mc-stat-lbl">Avg Speed</div>
+        <div class="mc-stat-val" id="mc-spd-val">0</div>
+      </div>
+      <div class="mc-stat">
+        <div class="mc-stat-lbl">Rating</div>
+        <div class="mc-stat-val" id="mc-rating-val">★★★</div>
+      </div>
+    </div>
+    <div class="mc-actions">
+      <button class="mc-btn mc-btn-retry" onclick="retryMission()">↺ RETRY</button>
+      <button class="mc-btn mc-btn-next" id="mc-btn-next" onclick="nextMission()">NEXT ▶</button>
+      <button class="mc-btn mc-btn-exit" onclick="openMissionSelect()">☰ MISSIONS</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MISSION SELECT OVERLAY ═══ -->
+<div id="mission-select">
+  <div class="ms-card">
+    <div class="ms-head">
+      <div>
+        <div class="ms-title">SELECT MISSION</div>
+        <div class="ms-sub">10 flight tracks · fly through every checkpoint to complete</div>
+      </div>
+      <button class="ms-close" onclick="closeMissionSelect()" aria-label="Close">×</button>
+    </div>
+    <div class="ms-grid" id="ms-grid"><!-- cards injected by renderMissionCards() --></div>
+  </div>
+</div>
+
+<script src="js/home.js"></script>
+</body>
+</html>

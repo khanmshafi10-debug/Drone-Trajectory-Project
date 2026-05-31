@@ -1,0 +1,11 @@
+# The full 123 MB forest model exceeds GitHub's 100 MB/file limit.
+# It is committed instead as byte-identical sub-50 MB parts in glb-parts/,
+# which js/home.js fetches and reassembles in the browser. Keep the original
+# out of the repo so pushes aren't rejected.
+free_dirt_road_through_forest.glb
+
+# Editor / OS junk
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
