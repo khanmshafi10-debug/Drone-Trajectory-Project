@@ -493,8 +493,8 @@ _loadDiv.innerHTML = `
 <div class="gl-center">
   <div class="gl-rings"><div class="gl-core"></div></div>
 
-  <div class="gl-title">Drone Mission Planner</div>
-  <div class="gl-sub">Forest Flight Simulator · Initializing</div>
+  <div class="gl-title">Drone Trajectory Planner</div>
+  <div class="gl-sub">Planning · Learning · Simulation</div>
 
   <div class="gl-prog">
     <div class="gl-prog-head">

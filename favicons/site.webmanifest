@@ -1,7 +1,7 @@
 {
-  "name": "Drone Mission Planner",
+  "name": "Drone Trajectory Planning, Learning & Simulation",
   "short_name": "Drone Planner",
-  "description": "Real-time 3D drone trajectory simulator & vector-calculus engine.",
+  "description": "Plan, learn and simulate drone flight trajectories in real-time 3D — a vector-calculus engine for path planning and understanding.",
   "start_url": "../",
   "display": "standalone",
   "background_color": "#060d18",
