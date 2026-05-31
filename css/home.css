@@ -541,6 +541,39 @@ body.game-mode #bot{
   #game-hud .gh-controls{display:none;}
 }
 
+/* ── Touch devices (phones + tablets, any width): the planner header collides
+   with the top-right Respawn/Exit row, and the bottom-right minimap collides
+   with the right-hand touch pad. Hide both during gameplay; Respawn/Exit live
+   in the touch action row, and missions are chosen from the PLAY GAME /
+   mission-complete overlays. The keyboard hint bar is useless on touch too. */
+@media (pointer:coarse){
+  body.game-mode #hdr{ display:none !important; }
+  #game-hud .gh-mm{ display:none !important; }
+  #game-hud .gh-controls{ display:none !important; }
+}
+
+/* ════════════════════════════
+   ROTATE-TO-LANDSCAPE HINT
+   Shown only on touch phones that are in portrait while the simulator is
+   running. Auto-rotate is attempted in JS; this is the fallback for devices
+   (e.g. iOS Safari) that don't allow programmatic orientation lock.
+════════════════════════════ */
+#rotate-hint{
+  position:fixed;inset:0;z-index:99997;
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  background:rgba(2,8,20,0.97);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  text-align:center;padding:32px;
+  font-family:'Orbitron',monospace;color:#dff6ff;
+}
+#rotate-hint .rh-icon{font-size:64px;animation:rhTilt 2.2s ease-in-out infinite;}
+#rotate-hint .rh-title{font-size:16px;font-weight:800;letter-spacing:3px;color:#00d4ff;text-shadow:0 0 22px rgba(0,212,255,0.55);}
+#rotate-hint .rh-sub{font-size:11px;letter-spacing:1px;line-height:1.7;color:rgba(180,230,255,0.75);max-width:330px;font-family:var(--font);}
+@keyframes rhTilt{0%,100%{transform:rotate(-12deg);}50%{transform:rotate(78deg);}}
+@media (orientation:portrait) and (pointer:coarse){
+  body.game-mode #rotate-hint{ display:flex; }
+}
+
 /* ════════════════════════════
    TOUCH CONTROLS — shown only on touch devices while in game mode
 ════════════════════════════ */

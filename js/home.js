@@ -3517,6 +3517,26 @@ function spawnAtMarker(){
   drone.position.copy(game.spawn);
   game.vel.set(0,0,0);
 }
+// ── Immersive landscape: when a phone enters the simulator, go fullscreen and
+//    lock to landscape (like a native game). Where the browser refuses (e.g.
+//    iOS Safari has no orientation lock), the #rotate-hint overlay asks the
+//    player to turn the device — handled purely in CSS (portrait + coarse).
+function _enterImmersiveLandscape(){
+  if (!(QUALITY && QUALITY.mobile)) return;
+  try {
+    const el  = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    const lock = () => { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{}); } catch(e){} };
+    if (req){ const p = req.call(el); if (p && p.then) p.then(lock).catch(lock); else lock(); }
+    else lock();
+  } catch(e){ /* rotate-hint overlay covers any unsupported device */ }
+}
+function _exitImmersive(){
+  if (!(QUALITY && QUALITY.mobile)) return;
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch(e){}
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{}); } catch(e){}
+}
+
 function toggleGameMode(){
   game.enabled = !game.enabled;
   document.body.classList.toggle('game-mode', game.enabled);
@@ -3535,8 +3555,10 @@ function toggleGameMode(){
     spawnAtMarker();
     setCameraMode('orbit');                  // default to orbit until user picks TPP/FPP or hits START
     if (typeof controls !== 'undefined') controls.target.copy(drone.position);
+    _enterImmersiveLandscape();              // phones → fullscreen + landscape
   } else {
     // Exit cleanly: cancel countdown, stop auto-flight, restore orbit
+    _exitImmersive();                        // release fullscreen + orientation lock
     cancelCountdown();
     game.keys = Object.create(null);
     game.vel.set(0,0,0);
