@@ -594,12 +594,15 @@ body.game-mode #bot{
 #touch-controls .tc-btn{
   pointer-events:auto;
   width:60px;height:60px;border-radius:50%;flex:0 0 auto;
-  background:rgba(0,212,255,0.16);border:2px solid rgba(0,212,255,0.55);
-  color:#dff6ff;font-size:24px;line-height:1;font-family:var(--font);font-weight:700;
+  /* Darker translucent fill + brighter ring so the pads stay visible over a
+     bright sky as well as dark terrain. */
+  background:rgba(8,20,40,0.52);border:2px solid rgba(92,216,255,0.9);
+  color:#eaffff;font-size:24px;line-height:1;font-family:var(--font);font-weight:700;
   display:flex;align-items:center;justify-content:center;
+  text-shadow:0 1px 6px rgba(0,0,0,0.6);
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
   touch-action:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-  box-shadow:0 2px 14px rgba(0,0,0,0.35),0 0 14px rgba(0,212,255,0.2);
+  box-shadow:0 2px 14px rgba(0,0,0,0.5),0 0 14px rgba(0,212,255,0.3);
 }
 #touch-controls .tc-btn.tc-sm{width:52px;height:52px;font-size:20px;}
 #touch-controls .tc-btn.held{background:rgba(0,212,255,0.5);color:#fff;border-color:#00eaff;box-shadow:0 0 20px rgba(0,234,255,0.6);}
@@ -633,13 +636,19 @@ body.game-mode #bot{
   display:flex;gap:8px;pointer-events:none;
 }
 .tc-actions .tc-act{
-  pointer-events:auto;font-family:var(--font);font-size:11px;font-weight:700;
-  letter-spacing:1px;padding:9px 13px;border-radius:22px;white-space:nowrap;
-  background:rgba(0,212,255,0.16);border:1.5px solid rgba(0,212,255,0.55);color:#dff6ff;
+  pointer-events:auto;font-family:var(--font);font-size:12px;font-weight:800;
+  letter-spacing:1px;padding:9px 16px;border-radius:22px;white-space:nowrap;
+  /* Solid dark glass + bright border/text so it reads on bright sky AND dark ground */
+  background:rgba(6,16,32,0.86);border:1.6px solid #00d4ff;color:#eaffff;
+  text-shadow:0 1px 6px rgba(0,0,0,0.75);
+  box-shadow:0 3px 16px rgba(0,0,0,0.55),0 0 12px rgba(0,212,255,0.3);
   -webkit-tap-highlight-color:transparent;
 }
-.tc-actions .tc-act.tc-exit{background:rgba(255,70,70,0.2);border-color:rgba(255,90,90,0.65);color:#ffb0b0;}
-.tc-actions .tc-act:active{filter:brightness(1.3);}
+.tc-actions .tc-act.tc-exit{
+  background:rgba(54,10,14,0.88);border-color:#ff5b5b;color:#ffdede;
+  box-shadow:0 3px 16px rgba(0,0,0,0.55),0 0 12px rgba(255,70,70,0.35);
+}
+.tc-actions .tc-act:active{filter:brightness(1.35);}
 
 /* Look hint, fades after a moment */
 .tc-look-hint{
@@ -1436,3 +1445,32 @@ body.ui-hidden #ui-restore{display:block;animation:fadeIn .6s ease;}
 body.ui-hidden #eq-panel,
 body.ui-hidden #info-banner,
 body.ui-hidden #eq-show-btn{display:none!important;}
+
+/* ════════════════════════════════════════════════════════════════
+   LANDSCAPE PHONES (short height) — placed last so these win the cascade.
+   The top telemetry / coordinate panels would otherwise collide with the
+   bottom touch pads. The planner header is already hidden on touch, so we pull
+   the HUD up, drop the non-essential X/Z/YAW panel, shrink the mission bar so
+   it never clips, and tuck the pads into the bottom corners. Tablets are taller
+   (height > 520px) and keep the full HUD untouched.
+════════════════════════════════════════════════════════════════ */
+@media (pointer:coarse) and (max-height:520px){
+  body.game-mode #game-hud .gh-tl{ top:8px; left:10px; min-width:0; padding:7px 10px; gap:4px; }
+  body.game-mode #game-hud .gh-tr{ display:none !important; }     /* coords collided with the up/down pad */
+  body.game-mode #game-hud .gh-v{ font-size:13px; }
+  body.game-mode #gh-mission-bar{ top:50px; left:50%; padding:5px 12px; font-size:7px; gap:7px; max-width:64vw; overflow:hidden; }
+  body.game-mode #gh-mission-bar .gh-ms-val{ font-size:9px; }
+  body.game-mode #gh-mission-bar .gh-ms-sep{ font-size:10px; }
+  body.game-mode #game-hud .gh-cam-row{ margin-top:6px; padding-top:6px; }
+  body.game-mode #game-hud .gh-cam-btn{ padding:4px 3px; font-size:6.5px; }
+  body.is-touch.game-mode .tc-actions{ top:8px; }
+  /* Pads into the corners, a touch smaller, so they clear the top panels */
+  body.is-touch.game-mode .tc-move{ left:10px; bottom:14px; width:150px; height:150px; }
+  body.is-touch.game-mode .tc-move .tc-up,
+  body.is-touch.game-mode .tc-move .tc-down{ left:50px; }
+  body.is-touch.game-mode .tc-move .tc-left,
+  body.is-touch.game-mode .tc-move .tc-right{ top:50px; }
+  body.is-touch.game-mode .tc-rpad{ bottom:14px; left:calc(100vw - 196px); gap:12px; }
+  body.is-touch.game-mode #touch-controls .tc-btn{ width:50px;height:50px;font-size:20px; }
+  body.is-touch.game-mode #touch-controls .tc-btn.tc-sm{ width:44px;height:44px;font-size:17px; }
+}
