@@ -4,6 +4,20 @@
 # out of the repo so pushes aren't rejected.
 free_dirt_road_through_forest.glb
 
+# Oversized original videos (8K/60fps source files). The site uses the
+# compressed web builds instead: drone video/mission-brief-web.mp4 and
+# animated videos/N-web.mp4. Keep the heavy originals out of the repo.
+drone video/best drone video.mp4
+animated videos/1 video.mp4
+animated videos/2 video.mp4
+animated videos/3 video.mp4
+animated videos/4 video.mp4
+animated videos/5 video.mp4
+
+# Tooling
+node_modules/
+package-lock.json
+
 # Editor / OS junk
 .vscode/
 .DS_Store

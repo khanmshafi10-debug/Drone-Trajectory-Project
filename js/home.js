@@ -81,8 +81,48 @@ const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.05, 120
 camera.position.set(5.5, 4.5, 9.0);
 camera.lookAt(0, 2.5, 0);
 
-const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// ═══════════════════════════════════════════════
+// ADAPTIVE QUALITY — scale the renderer to the device so it stays smooth.
+//   high   = desktop / dedicated GPU → full effects (shadows, reflective water, sky, AA)
+//   medium = laptop iGPU / tablet    → no shadows, no reflective water, AA off, dpr≤1.5
+//   low    = phones / weak / low-RAM → lightweight forest, no shadows/water/sky, dpr 1
+// Override for testing with ?quality=high|medium|low
+// ═══════════════════════════════════════════════
+const QUALITY = (function(){
+  const nav = navigator || {};
+  const ua  = nav.userAgent || '';
+  const mobile = /Mobi|Android|iPhone|iPad|iPod|Windows Phone/i.test(ua)
+              || (nav.maxTouchPoints > 1 && /Macintosh/.test(ua));   // iPadOS reports as Mac
+  const mem   = nav.deviceMemory || (mobile ? 3 : 8);
+  const cores = nav.hardwareConcurrency || (mobile ? 4 : 8);
+  const minScr = Math.min(screen.width || 9999, screen.height || 9999);
+  const conn  = nav.connection || nav.mozConnection || nav.webkitConnection || {};
+  const slowNet = !!conn.saveData || /(^|\b)(slow-2g|2g|3g)$/.test(conn.effectiveType || '');
+
+  let tier;
+  if (mobile || minScr <= 820 || mem <= 3 || cores <= 3 || slowNet) tier = 'low';
+  else if (mem <= 4 || cores <= 4 || minScr <= 1280)                tier = 'medium';
+  else                                                              tier = 'high';
+
+  const q = new URLSearchParams(location.search).get('quality');
+  if (q === 'high' || q === 'medium' || q === 'low') tier = q;
+
+  const T = {
+    tier, mobile,
+    pixelRatio:  tier === 'low' ? 1 : tier === 'medium' ? Math.min(devicePixelRatio, 1.5) : Math.min(devicePixelRatio, 2),
+    antialias:   tier === 'high',
+    shadows:     tier === 'high',
+    water:       tier === 'high',     // THREE.Water renders the whole scene a 2nd time — costly
+    sky:         tier !== 'low',      // Preetham sky scattering shader
+    heavyForest: tier !== 'low',      // false → use the lightweight procedural forest instead of the 117 MB GLB
+  };
+  try { console.log('[Quality] tier=' + tier + '  dpr=' + T.pixelRatio + '  shadows=' + T.shadows + '  water=' + T.water + '  heavyForest=' + T.heavyForest); } catch(e){}
+  return T;
+})();
+window.QUALITY = QUALITY;
+
+const renderer = new THREE.WebGLRenderer({antialias:QUALITY.antialias, alpha:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(QUALITY.pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.setClearColor(0x000000, 0);
 document.getElementById('three-wrap').appendChild(renderer.domElement);
@@ -133,7 +173,7 @@ renderer.physicallyCorrectLights = true;
 renderer.toneMapping             = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure     = 1.05;
 renderer.outputEncoding          = THREE.sRGBEncoding;
-renderer.shadowMap.enabled       = true;
+renderer.shadowMap.enabled       = QUALITY.shadows;
 renderer.shadowMap.type          = THREE.PCFSoftShadowMap;
 
 const _rng = (a, b) => a + Math.random() * (b - a);
@@ -152,7 +192,7 @@ const _rng = (a, b) => a + Math.random() * (b - a);
 //    entire file into memory and create a Blob URL — the browser then has
 //    100 % of the stream available locally before playback starts, so it
 //    can decode without ever waiting on the network or disk.
-const _DEMO_VIDEO_PATH = 'drone%20video/best%20drone%20video.mp4';
+const _DEMO_VIDEO_PATH = 'drone%20video/mission-brief-web.mp4';   // 1080p H.264 web build (~3.4 MB, plays on every device)
 let   _demoVideoSrc        = _DEMO_VIDEO_PATH;   // updates to a blob: URL when ready
 let   _demoVideoBlobReady  = false;
 
@@ -581,15 +621,10 @@ function _glRunExit(){
 function _playDemoVideo(playDelayMs){
   playDelayMs = typeof playDelayMs === 'number' ? playDelayMs : 0;
 
-  // Weak device / slow link → skip the 85 MB brief entirely and go straight
-  // into the lightweight cinematic camera intro. Keeps mobile smooth.
-  if (_LOW_END_DEVICE){
-    console.log('[DemoVideo] skipped on low-end device → cinematic intro');
-    _renderActive = true;
-    try { _startCinematicIntro(); }
-    catch(e){ console.warn('[Cinematic] init failed:', e && e.message); document.body.classList.remove('cinematic-mode'); }
-    return;
-  }
+  // The brief is now a lightweight ~3.4 MB H.264/faststart clip, so it streams
+  // instantly and plays on every device (phones included, muted+playsinline).
+  // If anything goes wrong loading it, the 'error' handler below falls straight
+  // through to the lightweight cinematic camera intro.
 
   let dismissed = false;
   let wrap = null;
@@ -840,7 +875,7 @@ const _sunDir = sunPos.clone().normalize();   // for Sky/Water shader uniforms
 // take down the simulator — a gradient fallback dome is used instead.
 let skyMesh = null;
 try {
-  if (typeof THREE.Sky === 'function'){
+  if (typeof THREE.Sky === 'function' && QUALITY.sky){
     skyMesh = new THREE.Sky();
     skyMesh.scale.setScalar(8000);
     const u = skyMesh.material.uniforms;
@@ -1161,6 +1196,16 @@ const FOREST_GLB_PARTS = [
   'glb-parts/forest.part02',
 ];
 (function loadForestGLB(){
+  // Low-end devices: don't download/render the 117 MB photoreal forest at all —
+  // it would stall the phone and exhaust memory. Use the lightweight procedural
+  // environment instead so the scene stays smooth.
+  if (!QUALITY.heavyForest){
+    console.log('[Forest] low tier → lightweight procedural forest (skipping 117 MB GLB)');
+    buildForestFallback();
+    _rebuildTerrainMeshes();
+    _finishAsset('environment', 'FOREST READY');
+    return;
+  }
   const totals = new Array(FOREST_GLB_PARTS.length).fill(0);
   const loaded = new Array(FOREST_GLB_PARTS.length).fill(0);
   function reportProgress(){
@@ -1222,7 +1267,7 @@ scene.add(roadShadowPlane);
 // ═══════════════════════════════════════════════
 let oceanMesh = null;
 try {
-  if (typeof THREE.Water === 'function'){
+  if (typeof THREE.Water === 'function' && QUALITY.water){
     const _waterGeo = new THREE.PlaneGeometry(6000, 6000);
     const _waterNormals = new THREE.TextureLoader().load(
       'https://threejs.org/examples/textures/waternormals.jpg',
@@ -4092,35 +4137,35 @@ updateEqDisplay();
   const skipBtn  = document.getElementById('skip-btn');
   const chapters = [
     {
-      src:'animated%20videos/1%20video.mp4',
+      src:'animated%20videos/1-web.mp4',
       label:'Space Curves',
       heading:'Drone Motion Starts With r(t)',
       copy:'A vector function describes the drone position in three-dimensional space while the simulator turns that curve into a visible flight path.',
       equation:'r(t) = <x(t), y(t), z(t)>'
     },
     {
-      src:'animated%20videos/2%20video.mp4',
+      src:'animated%20videos/2-web.mp4',
       label:'Velocity Direction',
       heading:'The Derivative Becomes Motion',
       copy:'The derivative r prime(t) gives instantaneous velocity, so the aircraft knows the direction and rate of travel at every point on the route.',
       equation:"r'(t) = <x'(t), y'(t), z'(t)>"
     },
     {
-      src:'animated%20videos/3%20video.mp4',
+      src:'animated%20videos/3-web.mp4',
       label:'Arc Length',
       heading:'Distance Drives Battery Planning',
       copy:'Arc length measures the total curved distance of the mission, helping estimate energy use before takeoff.',
       equation:"s(t) = integral |r'(u)| du"
     },
     {
-      src:'animated%20videos/4%20video.mp4',
+      src:'animated%20videos/4-web.mp4',
       label:'Tangent And Normal',
       heading:'Smooth Turns Need T(t) And N(t)',
       copy:'The unit tangent controls heading, while the normal vector points into the turn so curvature stays safe and predictable.',
       equation:'T(t) = r prime(t) / |r prime(t)|'
     },
     {
-      src:'animated%20videos/5%20video.mp4',
+      src:'animated%20videos/5-web.mp4',
       label:'Live Simulator',
       heading:'Telemetry Meets Vector Calculus',
       copy:'The dashboard combines trajectory controls, speed, altitude, GPS, curvature, arc length, and vector analysis in one real-time drone simulator.',

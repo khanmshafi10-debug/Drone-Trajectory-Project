@@ -1223,26 +1223,35 @@ body.intro-lock{overflow:hidden;}
 ═══════════════════════════════════════════════ */
 @media (max-width:1100px){
   #ui{grid-template-columns:224px 1fr 236px;}
+  #hdr h1{font-size:13px;letter-spacing:3px;}
+  .hdr-right{display:none;}                 /* free room so the centered title never collides */
 }
 @media (max-width:860px){
-  #ui{grid-template-columns:184px 1fr 192px;}
-  #sb-left,#sb-right{font-size:92%;padding:8px 6px;}
+  #ui{grid-template-columns:172px 1fr 180px;}
+  #sb-left,#sb-right{font-size:90%;padding:8px 6px;}
+  /* Let labels wrap instead of being clipped off the panel edge */
+  #sb-left *,#sb-right *{white-space:normal;overflow-wrap:anywhere;}
+  #hdr h1{font-size:12px;letter-spacing:2px;}
   #bot{gap:7px;}
 }
 @media (max-width:640px){
   /* Phones: float the side panels as slim, translucent, scrollable cards so the
      3D scene stays the focus. Bottom bar scrolls horizontally. */
   #ui{grid-template-columns:1fr;grid-template-rows:46px 1fr auto;}
+  /* Drop the header side labels + tighten the title so nothing overlaps */
+  .hdr-left{display:none;}
+  #hdr h1{font-size:11px;letter-spacing:1.5px;}
+  #hdr{font-size:90%;}
   #sb-left,#sb-right{
-    position:fixed;top:50px;bottom:auto;max-height:40vh;width:47vw;
-    grid-column:auto;grid-row:auto;z-index:6;
-    overflow-y:auto;-webkit-overflow-scrolling:touch;
-    background:rgba(6,12,24,0.5);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
-    border:1px solid rgba(0,212,255,0.14);
+    position:fixed;top:50px;bottom:auto;max-height:42vh;width:46vw;max-width:228px;
+    grid-column:auto;grid-row:auto;z-index:6;font-size:10px;padding:8px 8px;
+    overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+    background:rgba(6,12,24,0.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid rgba(0,212,255,0.16);
   }
+  #sb-left *,#sb-right *{white-space:normal;overflow-wrap:anywhere;}
   #sb-left{left:4px;border-radius:0 0 10px 10px;}
   #sb-right{right:4px;border-radius:0 0 10px 10px;}
-  #hdr{font-size:90%;}
   #bot{
     justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;
     -webkit-overflow-scrolling:touch;padding:6px 10px 8px;gap:6px;
@@ -1252,6 +1261,10 @@ body.intro-lock{overflow:hidden;}
   #credits{display:none;}
   .prog-wrap{min-width:150px;}
   #eq-panel{min-width:0;width:calc(100% - 16px);bottom:64px;}
+}
+@media (max-width:380px){
+  #sb-left,#sb-right{width:48vw;font-size:9px;max-height:38vh;}
+  #hdr h1{font-size:10px;letter-spacing:1px;}
 }
 
 /* ═══════════════════════════════════════════════
