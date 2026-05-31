@@ -883,7 +883,9 @@ body.intro-lock{overflow:hidden;}
 .intro-kicker::before{display:none;}
 /* Hide holo decoration — keep it clean */
 #intro-holo{display:none!important;}
-#intro-progress-wrap{bottom:clamp(38px,7vh,74px);left:6%;right:6%;}
+/* Reserve room on the right so the progress bar + dots never run under the
+   "Enter Site" button (which sits bottom-right at right:5%). */
+#intro-progress-wrap{bottom:clamp(38px,7vh,74px);left:6%;right:clamp(150px,17%,210px);}
 #intro-progress-track{height:3px;background:rgba(255,255,255,.14);border-radius:2px;}
 #intro-progress-fill{transition:width .45s cubic-bezier(.22,.61,.36,1);}
 #intro-dots{display:flex;gap:10px;margin-top:16px;}
@@ -900,5 +902,10 @@ body.intro-lock{overflow:hidden;}
 @media (max-width:760px){
   #intro-title{top:clamp(46px,6.5vh,72px);}
   #intro-title h2{font-size:clamp(15px,5.5vw,26px);}
-  #intro-skip{right:24px;}
+  #intro-skip{right:18px;bottom:18px;padding:7px 14px;font-size:9px;}
+  /* Phones: bar spans the left, ends before the smaller Enter Site button */
+  #intro-progress-wrap{left:18px;right:128px;bottom:24px;}
+  #intro-dots{gap:7px;margin-top:12px;}
+  #intro-dots span{width:18px;}
+  #intro-dots span.active{width:30px;}
 }
