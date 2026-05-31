@@ -1199,11 +1199,21 @@ const FOREST_GLB_PARTS = [
   // Low-end devices: don't download/render the 117 MB photoreal forest at all —
   // it would stall the phone and exhaust memory. Use the lightweight procedural
   // environment instead so the scene stays smooth.
+  // Deferred to a later tick: globals declared further down this file (e.g.
+  // _terrainMeshes) are still in their temporal dead zone during initial
+  // evaluation, so building/caching the fallback synchronously here would throw
+  // and freeze the loader. setTimeout runs it after the script finishes loading.
   if (!QUALITY.heavyForest){
-    console.log('[Forest] low tier → lightweight procedural forest (skipping 117 MB GLB)');
-    buildForestFallback();
-    _rebuildTerrainMeshes();
-    _finishAsset('environment', 'FOREST READY');
+    setTimeout(function(){
+      try {
+        console.log('[Forest] low tier → lightweight procedural forest (skipping 117 MB GLB)');
+        buildForestFallback();
+        _rebuildTerrainMeshes();
+      } catch(e){
+        console.warn('[Forest] fallback build issue:', e && e.message);
+      }
+      _finishAsset('environment', 'FOREST READY');   // always finish so the loader can never stick
+    }, 0);
     return;
   }
   const totals = new Array(FOREST_GLB_PARTS.length).fill(0);
